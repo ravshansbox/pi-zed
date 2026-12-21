@@ -33,8 +33,8 @@ Set `PI_ZED_DB` to override the Zed database path. If unset, the extension tries
 ## Development
 
 ```bash
-npm install
-npm run check
+pnpm install
+pnpm run check
 ```
 
 ## Releases
