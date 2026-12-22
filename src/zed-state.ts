@@ -280,17 +280,18 @@ function scoreWorkspace(workspacePaths: string | undefined, cwd: string): number
 
 function parseWorkspacePaths(value: string | undefined): string[] {
   if (!value) return [];
-  const parsed = parseJsonOrUndefined(value);
-  if (Array.isArray(parsed))
-    return parsed.filter((item): item is string => typeof item === 'string');
-  return value.split(/\r?\n/).filter(Boolean);
+  return parseJson(value, (parsed) =>
+    Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : value.split(/\r?\n/).filter(Boolean),
+  );
 }
 
-function parseJsonOrUndefined(text: string): unknown {
+function parseJson<T>(text: string, validate: (value: unknown) => T): T {
   try {
-    return JSON.parse(text) as unknown;
+    return validate(JSON.parse(text));
   } catch (error) {
-    if (error instanceof SyntaxError) return undefined;
+    if (error instanceof SyntaxError) return validate(undefined);
     throw error;
   }
 }
@@ -448,7 +449,7 @@ async function sqliteJson<T>(
   const { stdout } = await execFileAsync('sqlite3', ['-readonly', '-json', dbPath, query], {
     maxBuffer: 10 * 1024 * 1024,
   });
-  return guard(parseJsonOrUndefined(stdout || '[]'));
+  return parseJson(stdout || '[]', guard);
 }
 
 const activeEditorQuery = `select
