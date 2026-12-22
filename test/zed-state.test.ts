@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { readZedState } from '../src/zed-state.ts';
+import { buildPromptContext, readZedState } from '../src/zed-state.ts';
 import { createZedDb } from './fixture.ts';
 
 test('reads the active file and selection for a matching workspace', async () => {
@@ -37,4 +37,22 @@ test('reads the selection from a file on disk with crlf line endings', async () 
   const state = await readZedState({ dbPath, cwd: workspacePath });
   assert.equal(state.selections[0]?.text, 'three\n');
   assert.equal(state.selections[0]?.start.line, 3);
+});
+
+test('model receives open files, then the active file, then selected lines', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+    contents: 'one\ntwo\n',
+    selections: [[0, 4]],
+  });
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+  assert.deepEqual(buildPromptContext(state).split('\n').slice(1), [
+    'open files:',
+    '- /work/project/a.ts',
+    'active file: /work/project/a.ts',
+    'selected lines:',
+    '### /work/project/a.ts:L1-L1',
+    '1 | "one"',
+  ]);
 });
