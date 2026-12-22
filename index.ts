@@ -11,6 +11,8 @@ import {
 
 const widgetId = 'pi-zed';
 const refreshMs = 1000;
+const contextMessageType = 'zed-context';
+const contextMessageNote = 'as of this prompt; replaces earlier zed context.';
 
 function stateResult(state: ZedState, available: string) {
   const text = state.unavailableReason ? `zed unavailable: ${state.unavailableReason}` : available;
@@ -68,11 +70,20 @@ export default function (pi: ExtensionAPI) {
   pi.on('before_agent_start', async (_event, ctx) => {
     const state = await readZedState({ cwd: ctx.cwd });
     await refreshWidget(ctx);
-    if (!hasZedContext(state)) return;
+    if (state.readFailed) return;
+    const previous = ctx.sessionManager
+      .buildSessionProjection()
+      .messages.filter(
+        (message) => message.role === 'custom' && message.customType === contextMessageType,
+      )
+      .at(-1);
+    if (!previous && !hasZedContext(state)) return;
+    const content = `${contextMessageNote}\n${buildPromptContext(state)}`;
+    if (previous?.role === 'custom' && previous.content === content) return;
     return {
       message: {
-        customType: 'zed-context',
-        content: buildPromptContext(state),
+        customType: contextMessageType,
+        content,
         display: false,
       },
     };

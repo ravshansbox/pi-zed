@@ -24,6 +24,7 @@ export interface ZedState {
   openFiles: string[];
   selections: SelectedRange[];
   unavailableReason: string | undefined;
+  readFailed?: boolean;
 }
 
 export interface ReadZedStateOptions {
@@ -94,7 +95,7 @@ export async function readZedState(options: ReadZedStateOptions = {}): Promise<Z
   const dbPath = options.dbPath ?? resolveZedDbPath();
   const cwd = options.cwd ?? process.cwd();
   if (!dbPath) {
-    return emptyState('zed database not found');
+    return { ...emptyState('zed database not found'), readFailed: true };
   }
 
   try {
@@ -118,7 +119,8 @@ export async function readZedState(options: ReadZedStateOptions = {}): Promise<Z
       selectionRows,
     });
   } catch (error) {
-    return emptyState(error instanceof Error ? error.message : 'unable to read zed database');
+    const reason = error instanceof Error ? error.message : 'unable to read zed database';
+    return { ...emptyState(reason), readFailed: true };
   }
 }
 
