@@ -93,42 +93,4 @@ export default function (pi: ExtensionAPI) {
       return stateResult(state, buildPromptContext(state));
     },
   });
-
-  pi.registerTool({
-    name: 'zed_open_files',
-    label: 'zed open files',
-    description: 'return file paths currently open in the matching zed workspace.',
-    promptSnippet: 'list files currently open in zed',
-    promptGuidelines: [
-      'use zed_open_files when the user asks which files are currently open in zed.',
-    ],
-    parameters: Type.Object({}),
-    async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-      const state = await readZedState({ cwd: ctx.cwd });
-      return stateResult(
-        state,
-        state.openFiles.length > 0 ? state.openFiles.join('\n') : 'no open zed files found.',
-      );
-    },
-  });
-
-  pi.registerTool({
-    name: 'zed_selected_lines',
-    label: 'zed selected lines',
-    description: 'return selected text from zed with file names and line numbers.',
-    promptSnippet: 'read selected zed lines with file paths, line numbers, and text',
-    promptGuidelines: [
-      'use zed_selected_lines when the user asks about selected text or selected lines in zed.',
-    ],
-    parameters: Type.Object({}),
-    async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-      const state = await readZedState({ cwd: ctx.cwd });
-      return stateResult(
-        state,
-        state.selections.length > 0
-          ? buildPromptContext({ ...state, openFiles: [] })
-          : 'no selected zed lines found.',
-      );
-    },
-  });
 }
