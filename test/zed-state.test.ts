@@ -117,6 +117,27 @@ test('pi reads the first editor pane file when the user focuses outside split pa
   assert.equal(state.activeFile, '/work/project/b.ts');
 });
 
+test('pi reads the editor selection when the user types in a centre terminal beside it', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+    contents: 'one\ntwo\n',
+    selections: [[0, 4]],
+  });
+  changeZedDb(
+    dbPath,
+    `update panes set active = 0;
+    insert into panes values (2, 1, 1);
+    insert into items values (2, 1, 2, 'Terminal', 1);`,
+  );
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.unavailableReason, undefined);
+  assert.equal(state.activeFile, '/work/project/a.ts');
+  assert.equal(state.selections[0]?.text, 'one\n');
+});
+
 test('model receives the exact text and line numbers when the user selects multi-byte characters', async () => {
   const contents = 'naïve 😀 café\nпривет мир\n日本語 text\n';
   const byteRange = (selected: string): [number, number] => {

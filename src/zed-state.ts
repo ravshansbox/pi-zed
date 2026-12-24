@@ -460,7 +460,7 @@ join panes p on p.pane_id = i.pane_id and p.workspace_id = i.workspace_id
 join workspaces w on w.workspace_id = i.workspace_id
 left join editors e on e.item_id = i.item_id and e.workspace_id = i.workspace_id
 where i.active = 1
-order by w.timestamp desc, p.active desc, i.kind = 'Editor' desc, p.pane_id`;
+order by w.timestamp desc, (p.active and i.kind != 'Terminal') desc, i.kind = 'Editor' desc, p.pane_id`;
 
 function openFilesQuery(workspaceId: number): string {
   return `select
