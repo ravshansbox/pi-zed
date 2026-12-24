@@ -52,6 +52,10 @@ function startSession(t: TestContext) {
   };
 
   return {
+    async start() {
+      await handlers.get('session_start')?.({}, ctx);
+      t.after(() => handlers.get('session_shutdown')?.({}, ctx));
+    },
     editFile() {
       writeFileSync(bufferPath, 'zero\none\ntwo\nthree\n');
     },
@@ -108,6 +112,7 @@ test('zed_current_context returns no selected lines after the file open in Zed c
 
 test('user sees no line numbers in the widget after the file open in Zed changes', async (t) => {
   const session = startSession(t);
+  await session.start();
   await session.prompt();
   assert.equal(session.widget(), 'zed: a.ts:L2-L2');
   session.editFile();
