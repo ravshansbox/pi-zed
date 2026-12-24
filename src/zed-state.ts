@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const encoder = new TextEncoder();
+const firstReadSelections = new Map<string, { offsets: string; text: string }>();
 
 interface Position {
   line: number;
@@ -33,6 +34,7 @@ export interface ReadZedStateOptions {
 }
 
 interface ParseZedStateInput {
+  dbPath: string;
   cwd: string;
   activeEditorRows: ActiveEditorRow[];
   openFileRows: OpenFileRow[];
@@ -113,6 +115,7 @@ export async function readZedState(options: ReadZedStateOptions = {}): Promise<Z
           )
         : [];
     return parseZedState({
+      dbPath,
       cwd,
       activeEditorRows,
       openFileRows,
@@ -125,6 +128,7 @@ export async function readZedState(options: ReadZedStateOptions = {}): Promise<Z
 }
 
 function parseZedState({
+  dbPath,
   cwd,
   activeEditorRows,
   openFileRows,
@@ -146,8 +150,9 @@ function parseZedState({
     typeof active.contents === 'string' ? active.contents : readFileIfPossible(activeFile);
 
   const bytes = Buffer.from(text ?? '');
+  const editorKey = JSON.stringify([dbPath, active.workspace_id, active.editor_id]);
   const selections =
-    typeof text === 'string'
+    typeof text === 'string' && selectionsMatchText(editorKey, selectionRows, text)
       ? selectionRows
           .flatMap((selection) => selectedRange(text, bytes, activeFile, selection))
           .sort(
@@ -162,6 +167,14 @@ function parseZedState({
     selections,
     unavailableReason: undefined,
   };
+}
+
+function selectionsMatchText(editorKey: string, rows: SelectionRow[], text: string): boolean {
+  const offsets = JSON.stringify(rows);
+  const firstRead = firstReadSelections.get(editorKey);
+  if (firstRead?.offsets === offsets) return firstRead.text === text;
+  firstReadSelections.set(editorKey, { offsets, text });
+  return true;
 }
 
 export function formatWidgetLines(state: ZedState): WidgetSegment[][] {

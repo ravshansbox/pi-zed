@@ -20,6 +20,8 @@ Pi loads the extension from `./index.ts`. It reads Zed's local SQLite state and:
 - injects open files, active file, selected line numbers, and selected text as hidden untrusted context when you send a prompt, only if they changed since the context pi still holds
 - registers `zed_current_context`
 
+If the file changes after you select lines, the selection is left out until you select something else in Zed.
+
 It requires the `sqlite3` CLI.
 
 ## Configuration
