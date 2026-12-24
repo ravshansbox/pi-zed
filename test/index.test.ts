@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { mock, test } from 'node:test';
 import extension from '../index.ts';
@@ -6,14 +8,24 @@ import { createZedDb } from './fixture.ts';
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
+type Tool = {
+  execute: (...args: unknown[]) => Promise<{ content: { text: string }[] }>;
+};
+
 function load() {
   const handlers = new Map<string, Handler>();
+  const tools: Tool[] = [];
   const pi = {
     on: (name: string, handler: Handler) => handlers.set(name, handler),
-    registerTool: () => {},
+    registerTool: (tool: Tool) => tools.push(tool),
   };
   extension(pi as never);
-  return handlers;
+  return Object.assign(handlers, { tools });
+}
+
+async function callContextTool(cwd: string): Promise<string> {
+  const result = await load().tools[0]?.execute('id', {}, undefined, undefined, { cwd });
+  return result?.content[0]?.text ?? '';
 }
 
 test('does not touch a stale context after session shutdown', async (t) => {
@@ -109,4 +121,30 @@ test('shows the widget above the editor', async (t) => {
   await handlers.get('session_shutdown')?.({}, ctx);
 
   assert.deepEqual(placements, ['aboveEditor']);
+});
+
+test('model receives open files when the user switches to a terminal tab in the editor pane', async (t) => {
+  const dbPath = createZedDb({ workspacePath: '/work/project', bufferPath: '/work/project/a.ts' });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`update items set active = 0; insert into items values (2, 1, 1, 'Terminal', 1);`);
+  db.close();
+  process.env['PI_ZED_DB'] = dbPath;
+  t.after(() => delete process.env['PI_ZED_DB']);
+
+  const text = await callContextTool('/work/project');
+
+  assert.match(text, /- \/work\/project\/a\.ts/);
+  assert.match(text, /^active file: none$/m);
+  assert.match(text, /zed unavailable: active zed item is not an editor/);
+});
+
+test('model receives the unavailable reason when the zed database cannot be read', async (t) => {
+  const dbPath = createZedDb({ workspacePath: '/work/project', bufferPath: '/work/project/a.ts' });
+  writeFileSync(dbPath, 'not a database');
+  process.env['PI_ZED_DB'] = dbPath;
+  t.after(() => delete process.env['PI_ZED_DB']);
+
+  const text = await callContextTool('/work/project');
+
+  assert.match(text, /zed unavailable: [\s\S]*not a database/);
 });

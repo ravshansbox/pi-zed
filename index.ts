@@ -6,18 +6,12 @@ import {
   formatWidgetLines,
   hasZedContext,
   readZedState,
-  type ZedState,
 } from './src/zed-state.ts';
 
 const widgetId = 'pi-zed';
 const refreshMs = 1000;
 const contextMessageType = 'zed-context';
 const contextMessageNote = 'as of this prompt; replaces earlier zed context.';
-
-function stateResult(state: ZedState, available: string) {
-  const text = state.unavailableReason ? `zed unavailable: ${state.unavailableReason}` : available;
-  return { content: [{ type: 'text' as const, text }], details: state };
-}
 
 export default function (pi: ExtensionAPI) {
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -101,7 +95,10 @@ export default function (pi: ExtensionAPI) {
     parameters: Type.Object({}),
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
       const state = await readZedState({ cwd: ctx.cwd });
-      return stateResult(state, buildPromptContext(state));
+      return {
+        content: [{ type: 'text' as const, text: buildPromptContext(state) }],
+        details: state,
+      };
     },
   });
 }
