@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { buildPromptContext, readZedState } from '../src/zed-state.ts';
 import { createZedDb } from './fixture.ts';
@@ -55,4 +56,63 @@ test('model receives open files, then the active file, then selected lines', asy
     '### /work/project/a.ts:L1-L1',
     '1 | "one"',
   ]);
+});
+
+function changeZedDb(dbPath: string, sql: string): void {
+  const db = new DatabaseSync(dbPath);
+  db.exec(sql);
+  db.close();
+}
+
+function addEditorPane(dbPath: string, paneId: number, active: number, bufferPath: string): void {
+  changeZedDb(
+    dbPath,
+    `insert into panes values (${paneId}, 1, ${active});
+    insert into items values (${paneId}, 1, ${paneId}, 'Editor', 1);
+    insert into editors values (${paneId}, 1, '${bufferPath}', '');`,
+  );
+}
+
+test('pi reads the active file when the user focuses the Zed terminal panel', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+    contents: 'one\ntwo\n',
+    selections: [[0, 4]],
+  });
+  changeZedDb(dbPath, 'update panes set active = 0');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.unavailableReason, undefined);
+  assert.equal(state.activeFile, '/work/project/a.ts');
+  assert.deepEqual(state.openFiles, ['/work/project/a.ts']);
+  assert.equal(state.selections[0]?.text, 'one\n');
+});
+
+test('pi reads the focused pane file when the user focuses one of two split panes', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+  });
+  changeZedDb(dbPath, 'update panes set active = 0');
+  addEditorPane(dbPath, 2, 1, '/work/project/b.ts');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/b.ts');
+});
+
+test('pi reads the first editor pane file when the user focuses outside split panes', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+  });
+  changeZedDb(dbPath, "update panes set active = 0; update items set kind = 'Terminal'");
+  addEditorPane(dbPath, 3, 0, '/work/project/c.ts');
+  addEditorPane(dbPath, 2, 0, '/work/project/b.ts');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/b.ts');
 });
