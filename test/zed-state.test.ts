@@ -40,6 +40,16 @@ test('reads the selection from a file on disk with crlf line endings', async () 
   assert.equal(state.selections[0]?.start.line, 3);
 });
 
+test('model receives the exact selected lines when the user selects in a file with a byte order mark', async () => {
+  const workspacePath = mkdtempSync(path.join(tmpdir(), 'pi-zed-work-'));
+  const bufferPath = path.join(workspacePath, 'a.cs');
+  writeFileSync(bufferPath, '\uFEFFone\ntwo\nthree\n');
+  const dbPath = createZedDb({ workspacePath, bufferPath, selections: [[4, 8]] });
+  const state = await readZedState({ dbPath, cwd: workspacePath });
+  assert.equal(state.selections[0]?.text, 'two\n');
+  assert.equal(state.selections[0]?.start.line, 2);
+});
+
 test('model receives open files, then the active file, then selected lines', async () => {
   const dbPath = createZedDb({
     workspacePath: '/work/project',

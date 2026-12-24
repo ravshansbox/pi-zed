@@ -327,7 +327,9 @@ function uniqueOpenFiles(rows: OpenFileRow[]): string[] {
 function readFileIfPossible(filePath: string): string | undefined {
   try {
     if (!existsSync(filePath)) return undefined;
-    return readFileSync(filePath, 'utf8').replace(/\r\n|\r/g, '\n');
+    return readFileSync(filePath, 'utf8')
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n|\r/g, '\n');
   } catch {
     return undefined;
   }
