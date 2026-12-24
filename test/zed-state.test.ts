@@ -116,3 +116,40 @@ test('pi reads the first editor pane file when the user focuses outside split pa
 
   assert.equal(state.activeFile, '/work/project/b.ts');
 });
+
+test('model receives the exact text and line numbers when the user selects multi-byte characters', async () => {
+  const contents = 'naïve 😀 café\nпривет мир\n日本語 text\n';
+  const byteRange = (selected: string): [number, number] => {
+    const start = Buffer.byteLength(contents.slice(0, contents.indexOf(selected)));
+    return [start, start + Buffer.byteLength(selected)];
+  };
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+    contents,
+    selections: [byteRange('мир\n日本'), byteRange('😀 café')],
+  });
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.deepEqual(buildPromptContext(state).split('\n').slice(5), [
+    '### /work/project/a.ts:L1-L1',
+    '1 | "😀 café"',
+    '### /work/project/a.ts:L2-L3',
+    '2 | "мир"',
+    '3 | "日本"',
+  ]);
+  assert.deepEqual(
+    state.selections.map(({ start, end }) => [start, end]),
+    [
+      [
+        { line: 1, character: 7 },
+        { line: 1, character: 14 },
+      ],
+      [
+        { line: 2, character: 8 },
+        { line: 3, character: 3 },
+      ],
+    ],
+  );
+});

@@ -145,10 +145,11 @@ function parseZedState({
   const text =
     typeof active.contents === 'string' ? active.contents : readFileIfPossible(activeFile);
 
+  const bytes = Buffer.from(text ?? '');
   const selections =
     typeof text === 'string'
       ? selectionRows
-          .flatMap((selection) => selectedRange(text, activeFile, selection))
+          .flatMap((selection) => selectedRange(text, bytes, activeFile, selection))
           .sort(
             (left, right) =>
               comparePositions(left.start, right.start) || comparePositions(left.end, right.end),
@@ -230,8 +231,7 @@ export function buildPromptContext(
   return lines.join('\n');
 }
 
-function offsetToPosition(text: string, byteOffset: number): Position {
-  const offset = utf8ByteOffsetToStringIndex(text, byteOffset);
+function offsetToPosition(text: string, offset: number): Position {
   let line = 1;
   let lineStart = 0;
   for (let index = 0; index < offset; index += 1) {
@@ -243,19 +243,24 @@ function offsetToPosition(text: string, byteOffset: number): Position {
   return { line, character: offset - lineStart + 1 };
 }
 
-function selectedRange(text: string, filePath: string, selection: SelectionRow): SelectedRange[] {
+function selectedRange(
+  text: string,
+  bytes: Buffer,
+  filePath: string,
+  selection: SelectionRow,
+): SelectedRange[] {
   if (selection.selection_start === undefined || selection.selection_end === undefined) return [];
   const startByte = Math.min(selection.selection_start, selection.selection_end);
   const endByte = Math.max(selection.selection_start, selection.selection_end);
   if (startByte === endByte) return [];
-  const startOffset = utf8ByteOffsetToStringIndex(text, startByte);
-  const endOffset = utf8ByteOffsetToStringIndex(text, endByte);
+  const startOffset = utf8ByteOffsetToStringIndex(bytes, startByte);
+  const endOffset = utf8ByteOffsetToStringIndex(bytes, endByte);
   return [
     {
       filePath,
       text: text.slice(startOffset, endOffset),
-      start: offsetToPosition(text, startByte),
-      end: offsetToPosition(text, endByte),
+      start: offsetToPosition(text, startOffset),
+      end: offsetToPosition(text, endOffset),
     },
   ];
 }
@@ -315,18 +320,8 @@ function readFileIfPossible(filePath: string): string | undefined {
   }
 }
 
-function utf8ByteOffsetToStringIndex(text: string, byteOffset: number): number {
-  if (byteOffset <= 0) return 0;
-  let bytes = 0;
-  for (let index = 0; index < text.length;) {
-    const codePoint = text.codePointAt(index);
-    if (codePoint === undefined) return text.length;
-    const nextIndex = index + (codePoint > 0xffff ? 2 : 1);
-    bytes += encoder.encode(text.slice(index, nextIndex)).length;
-    if (bytes >= byteOffset) return nextIndex;
-    index = nextIndex;
-  }
-  return text.length;
+function utf8ByteOffsetToStringIndex(bytes: Buffer, byteOffset: number): number {
+  return bytes.toString('utf8', 0, byteOffset).length;
 }
 
 function selectionEndLine(selection: SelectedRange): number {
