@@ -113,7 +113,7 @@ test('pi reads the focused pane file when the user focuses one of two split pane
   assert.equal(state.activeFile, '/work/project/b.ts');
 });
 
-test('pi reads the first editor pane file when the user focuses outside split panes', async () => {
+test('pi reads the first editor pane file when no pane has a saved selection and the user focuses outside split panes', async () => {
   const dbPath = createZedDb({
     workspacePath: '/work/project',
     bufferPath: '/work/project/a.ts',
@@ -125,6 +125,65 @@ test('pi reads the first editor pane file when the user focuses outside split pa
   const state = await readZedState({ dbPath, cwd: '/work/project' });
 
   assert.equal(state.activeFile, '/work/project/b.ts');
+});
+
+function createSplitZedDb(): string {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/left.ts',
+    contents: 'left one\nleft two\n',
+    selections: [[0, 0]],
+  });
+  changeZedDb(
+    dbPath,
+    `update panes set active = 0;
+    insert into panes values (2, 1, 0);
+    insert into items values (2, 1, 2, 'Editor', 1);
+    insert into editors values (2, 1, '/work/project/right.ts', 'right one\nright two\n');
+    insert into editor_selections values (2, 1, 0, 9);`,
+  );
+  return dbPath;
+}
+
+test('pi reads the split pane file the user last selected in when the user focuses the Zed terminal panel', async () => {
+  const dbPath = createSplitZedDb();
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/right.ts');
+  assert.equal(state.selections[0]?.text, 'right one');
+});
+
+test('pi reads the first split pane file when the user selects in it again and focuses the Zed terminal panel', async () => {
+  const dbPath = createSplitZedDb();
+  changeZedDb(
+    dbPath,
+    `delete from editor_selections where editor_id = 1;
+    insert into editor_selections values (1, 1, 0, 8);`,
+  );
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/left.ts');
+  assert.equal(state.selections[0]?.text, 'left one');
+});
+
+test('pi reads the focused split pane file when the user focuses it after selecting in the other pane', async () => {
+  const dbPath = createSplitZedDb();
+  changeZedDb(dbPath, 'update panes set active = 1 where pane_id = 1');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/left.ts');
+});
+
+test('pi reads the last used split pane file when the user has selected more recently in another Zed project', async () => {
+  const dbPath = createSplitZedDb();
+  changeZedDb(dbPath, 'insert into editor_selections values (1, 2, 0, 0)');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, '/work/project/right.ts');
 });
 
 test('pi reads the editor selection when the user types in a centre terminal beside it', async () => {
