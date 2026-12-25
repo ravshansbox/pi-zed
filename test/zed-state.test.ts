@@ -184,3 +184,13 @@ test('model receives the exact text and line numbers when the user selects multi
     ],
   );
 });
+
+test('pi reads the open files when the user switches to a project search tab in the only pane', async () => {
+  const dbPath = createZedDb({ workspacePath: '/work/project', bufferPath: '/work/project/a.ts' });
+  changeZedDb(dbPath, 'update items set active = 0');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.deepEqual(state.openFiles, ['/work/project/a.ts']);
+  assert.equal(state.activeFile, undefined);
+});

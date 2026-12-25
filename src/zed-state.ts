@@ -465,16 +465,15 @@ async function sqliteJson<T>(
 const activeEditorQuery = `select
   i.kind as item_kind,
   e.item_id as editor_id,
-  i.workspace_id as workspace_id,
+  w.workspace_id as workspace_id,
   w.paths as workspace_paths,
   w.timestamp as timestamp,
   e.buffer_path as buffer_path,
   e.contents as contents
-from items i
-join panes p on p.pane_id = i.pane_id and p.workspace_id = i.workspace_id
-join workspaces w on w.workspace_id = i.workspace_id
+from workspaces w
+left join items i on i.workspace_id = w.workspace_id and i.active = 1
+left join panes p on p.pane_id = i.pane_id and p.workspace_id = i.workspace_id
 left join editors e on e.item_id = i.item_id and e.workspace_id = i.workspace_id
-where i.active = 1
 order by w.timestamp desc, (p.active and i.kind != 'Terminal') desc, i.kind = 'Editor' desc, p.pane_id`;
 
 function openFilesQuery(workspaceId: number): string {
