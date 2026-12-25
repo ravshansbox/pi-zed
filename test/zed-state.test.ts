@@ -194,3 +194,35 @@ test('pi reads the open files when the user switches to a project search tab in 
   assert.deepEqual(state.openFiles, ['/work/project/a.ts']);
   assert.equal(state.activeFile, undefined);
 });
+
+test('pi reads no files or selection when the user has closed the project window in Zed', async () => {
+  const dbPath = createZedDb({
+    workspacePath: '/work/project',
+    bufferPath: '/work/project/a.ts',
+    contents: 'one\ntwo\n',
+    selections: [[0, 4]],
+  });
+  changeZedDb(dbPath, 'update workspaces set session_id = null');
+
+  const state = await readZedState({ dbPath, cwd: '/work/project' });
+
+  assert.equal(state.activeFile, undefined);
+  assert.deepEqual(state.openFiles, []);
+  assert.deepEqual(state.selections, []);
+});
+
+test('pi reads the open parent project when the user has closed the subfolder project matching the working directory', async () => {
+  const dbPath = createZedDb({ workspacePath: '/repo', bufferPath: '/repo/a.ts' });
+  changeZedDb(
+    dbPath,
+    `insert into workspaces values (2, '/repo/packages/app', '2026-01-02 00:00:00', null);
+    insert into panes values (2, 2, 1);
+    insert into items values (2, 2, 2, 'Editor', 1);
+    insert into editors values (2, 2, '/repo/packages/app/b.ts', '');`,
+  );
+
+  const state = await readZedState({ dbPath, cwd: '/repo/packages/app' });
+
+  assert.equal(state.activeFile, '/repo/a.ts');
+  assert.deepEqual(state.openFiles, ['/repo/a.ts']);
+});

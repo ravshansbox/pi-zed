@@ -15,13 +15,13 @@ export function createZedDb(options: FixtureOptions): string {
   const dbPath = path.join(dir, 'db.sqlite');
   const db = new DatabaseSync(dbPath);
   db.exec(`
-    create table workspaces (workspace_id integer, paths text, timestamp text);
+    create table workspaces (workspace_id integer, paths text, timestamp text, session_id text);
     create table panes (pane_id integer, workspace_id integer, active integer);
     create table items (item_id integer, workspace_id integer, pane_id integer, kind text, active integer);
     create table editors (item_id integer, workspace_id integer, buffer_path text, contents text);
     create table editor_selections (editor_id integer, workspace_id integer, start integer, end integer);
   `);
-  db.prepare('insert into workspaces values (1, ?, ?)').run(
+  db.prepare("insert into workspaces values (1, ?, ?, 'session')").run(
     options.workspacePath,
     '2026-01-01 00:00:00',
   );
